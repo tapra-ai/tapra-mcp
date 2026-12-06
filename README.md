@@ -4,9 +4,9 @@
 [![CI](https://github.com/tapra-ai/tapra-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/tapra-ai/tapra-mcp/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-Setup guide for every app: **[tapra.tn/mcp](https://tapra.tn/mcp)** · API reference: [tapra.tn/docs](https://tapra.tn/docs)
+Setup guide for every app: **[www.tapra.tn/mcp](https://www.tapra.tn/mcp)** · API reference: [www.tapra.tn/docs](https://www.tapra.tn/docs)
 
-Use Tapra from Claude Desktop, Claude Code, Cursor, or any MCP client: transcribe Tunisian
+Use Tapra (`www.tapra.tn`) from Claude Desktop, Claude Code, Cursor, or any MCP client: transcribe Tunisian
 Derja mixed with French and English, subtitle videos, generate speech and voiceovers,
 and convert between Arabizi and Arabic script.
 
@@ -16,7 +16,7 @@ tool reports its cost and your remaining balance.
 
 ## Setup
 
-1. Create an API key at https://tapra.tn/dashboard.
+1. Create an API key at https://platform.tapra.tn/dashboard/api-keys.
 2. Install [ffmpeg](https://ffmpeg.org/download.html) (needed for video, long-file chunking and
    cost estimates on audio): `winget install Gyan.FFmpeg`, `brew install ffmpeg`, or `apt install ffmpeg`.
 3. Add the server to your client.
