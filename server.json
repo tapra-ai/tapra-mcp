@@ -3,8 +3,8 @@
   "name": "io.github.tapra-ai/tapra-mcp",
   "title": "Tapra",
   "description": "Tunisian Derja speech tools: transcribe and subtitle, Tapra voices and voiceovers, Arabizi conversion.",
-  "version": "0.1.10",
-  "websiteUrl": "https://tapra.tn/mcp",
+  "version": "0.1.11",
+  "websiteUrl": "https://www.tapra.tn/mcp",
   "repository": {
     "url": "https://github.com/tapra-ai/tapra-mcp",
     "source": "github"
@@ -14,13 +14,13 @@
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "@tapra/mcp",
-      "version": "0.1.10",
+      "version": "0.1.11",
       "runtimeHint": "npx",
       "transport": { "type": "stdio" },
       "environmentVariables": [
         {
           "name": "TAPRA_API_KEY",
-          "description": "Your Tapra API key (tapra_sk_live_…), from https://tapra.tn/dashboard/api-keys",
+          "description": "Your Tapra API key (tapra_sk_live_…), from https://platform.tapra.tn/dashboard/api-keys",
           "isRequired": true,
           "isSecret": true
         },
