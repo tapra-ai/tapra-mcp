@@ -9,7 +9,7 @@ import { registerTools } from './tools.js';
 import { voiceMenu } from './voices.js';
 
 const server = new McpServer(
-  { name: 'tapra', title: 'Tapra', version: '0.1.10' },
+  { name: 'tapra', title: 'Tapra', version: '0.1.11' },
   {
     instructions:
       'Tapra (www.tapra.tn) speech and language tools for Tunisian Derja code-switched with French and English. ' +
