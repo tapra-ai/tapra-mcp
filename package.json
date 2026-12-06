@@ -1,7 +1,7 @@
 {
   "name": "@tapra/mcp",
   "version": "0.1.10",
-  "description": "Tapra AI MCP server (www.tapra.tn): Tunisian Derja/French/English transcription, subtitles, speech, voiceovers, and Arabizi conversion for Claude, Cursor, and other MCP clients.",
+  "description": "Tapra MCP server (www.tapra.tn): Tunisian Derja/French/English transcription, subtitles, speech, voiceovers, and Arabizi conversion for Claude, Cursor, and other MCP clients.",
   "mcpName": "io.github.tapra-ai/tapra-mcp",
   "license": "MIT",
   "author": "Tapra <contact@tapra.tn>",

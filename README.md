@@ -6,7 +6,7 @@
 
 Setup guide for every app: **[www.tapra.tn/mcp](https://www.tapra.tn/mcp)** · API reference: [www.tapra.tn/docs](https://www.tapra.tn/docs)
 
-Use Tapra AI (`www.tapra.tn`) from Claude Desktop, Claude Code, Cursor, or any MCP client: transcribe Tunisian
+Use Tapra (`www.tapra.tn`) from Claude Desktop, Claude Code, Cursor, or any MCP client: transcribe Tunisian
 Derja mixed with French and English, subtitle videos, generate speech and voiceovers,
 and convert between Arabizi and Arabic script.
 
