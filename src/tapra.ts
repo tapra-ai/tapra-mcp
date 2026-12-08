@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { estimateCostTnd, fetchTapraPrices, TapraClient, TapraError, type Tapra, type TapraPrices } from '@tapra/sdk';
 import { config, FALLBACK_API_URL } from './config.js';
-import { speechCostMicroTnd } from './pricing.js';
+import { scribeCostMicroTnd, speechCostMicroTnd } from './pricing.js';
+import { wordTimesMs } from './formats.js';
 import { extractWav16k, hasFfmpeg, makeTempDir, probe, removeDir, wavSeconds } from './media.js';
 import { linkSpeakers, renumberSpeakers } from './speakers.js';
 
@@ -128,6 +129,22 @@ export function requireApiKey(): void {
 }
 
 // ---------------------------------------------------------------------------
+// Scribe v2 models
+// ---------------------------------------------------------------------------
+
+export const TRANSCRIPTION_MODELS = {
+  flash: 'tapra-scribe-flash-v1',
+  full: 'tapra-scribe-v1'
+} as const;
+
+export type TranscriptionModel = (typeof TRANSCRIPTION_MODELS)[keyof typeof TRANSCRIPTION_MODELS];
+
+/** Flash is the default; an exact model id wins over the boolean shorthand. */
+export function resolveTranscriptionModel(opts: { model?: TranscriptionModel; flash?: boolean }): TranscriptionModel {
+  return opts.model ?? (opts.flash === false ? TRANSCRIPTION_MODELS.full : TRANSCRIPTION_MODELS.flash);
+}
+
+// ---------------------------------------------------------------------------
 // Money
 // ---------------------------------------------------------------------------
 
@@ -156,6 +173,16 @@ export async function estimateSpeech(texts: readonly string[], flash = false): P
   try {
     const prices = await getPrices();
     return speechCostMicroTnd(prices, texts, flash) / prices.microTndPerTnd;
+  } catch {
+    return null;
+  }
+}
+
+/** Estimated offline transcription cost in TND for a Scribe model. */
+export async function estimateTranscription(quantityMs: number, model: TranscriptionModel): Promise<number | null> {
+  try {
+    const prices = await getPrices();
+    return scribeCostMicroTnd(prices, 'offline', quantityMs, model === TRANSCRIPTION_MODELS.flash) / prices.microTndPerTnd;
   } catch {
     return null;
   }
@@ -229,10 +256,11 @@ export async function extractAudioWithinBudget(
   output: string,
   limitTnd: number | undefined,
   what: string,
-  billed: (seconds: number) => number = (s) => s
+  billed: (seconds: number) => number = (s) => s,
+  model: TranscriptionModel = TRANSCRIPTION_MODELS.full
 ): Promise<number> {
   const limit = effectiveLimit(limitTnd);
-  const perHour = await estimate('offline', 3_600_000);
+  const perHour = await estimateTranscription(3_600_000, model);
   let capSeconds: number | undefined;
   if (perHour !== null && Number.isFinite(perHour) && perHour > 0) capSeconds = (limit / perHour) * 3600;
   else if (!config.allowUnestimated) throw unestimatedError(what, 'the Tapra price list could not be reached');
@@ -244,7 +272,7 @@ export async function extractAudioWithinBudget(
         `(about ${Math.floor(capSeconds / 60)} min). Nothing was charged. Trim it with edit_audio, or: ${RAISE_HINT}`
     );
   }
-  checkBudget(await estimate('offline', billed(seconds) * 1000), limitTnd, `${what} ${Math.round(seconds)} s`);
+  checkBudget(await estimateTranscription(billed(seconds) * 1000, model), limitTnd, `${what} ${Math.round(seconds)} s`);
   return seconds;
 }
 
@@ -308,6 +336,10 @@ export interface TranscribeOptions {
   diarize?: boolean;
   prompt?: string;
   wordTimestamps?: boolean;
+  /** Exact Scribe v2 model. Defaults to tapra-scribe-flash-v1. */
+  model?: TranscriptionModel;
+  /** Boolean shorthand used when no exact model is given; false selects tapra-scribe-v1. */
+  flash?: boolean;
   chunkMinutes?: number;
   maxCostTnd?: number;
   /** Called before each chunk is sent and once at the end. */
@@ -347,7 +379,9 @@ export async function transcribeMedia(inputPath: string, opts: TranscribeOptions
   requireApiKey();
   const spend = new Spend();
   const warnings: string[] = [];
+  const model = resolveTranscriptionModel(opts);
   const base = {
+    model,
     timestamps: (opts.wordTimestamps ? 'word' : 'segment') as Tapra.TranscriptionRequest.Timestamps,
     ...(opts.diarize ? { diarize: true } : {}),
     ...(opts.language ? { language: opts.language } : {}),
@@ -370,7 +404,8 @@ export async function transcribeMedia(inputPath: string, opts: TranscribeOptions
         full,
         opts.maxCostTnd,
         'Transcribing',
-        (seconds) => seconds + (chunkCount(seconds) - 1) * CHUNK_OVERLAP_SECONDS
+        (seconds) => seconds + (chunkCount(seconds) - 1) * CHUNK_OVERLAP_SECONDS,
+        model
       );
       const count = chunkCount(duration);
       if (count > 1) {
@@ -437,9 +472,18 @@ export async function transcribeMedia(inputPath: string, opts: TranscribeOptions
       }
       texts.push(pieces.length > 1 ? chunkTexts.join(' ') : res.text.trim());
       for (const w of res.words ?? []) {
-        const t0 = w.t0_ms + piece.offset * 1000;
-        const t1 = w.t1_ms + piece.offset * 1000;
-        if (keep(t0 / 1000, t1 / 1000)) merged.words.push({ ...w, t0_ms: t0, t1_ms: t1 });
+        const times = wordTimesMs(w);
+        if (!times) continue;
+        const offsetMs = Math.round(piece.offset * 1000);
+        const t0 = times.t0_ms + offsetMs;
+        const t1 = times.t1_ms + offsetMs;
+        if (!keep(t0 / 1000, t1 / 1000)) continue;
+        const normalized = { ...w, t0_ms: t0, t1_ms: t1 } as Tapra.Word & { start?: number; end?: number };
+        if ('start' in w || 'end' in w) {
+          normalized.start = t0 / 1000;
+          normalized.end = t1 / 1000;
+        }
+        merged.words.push(normalized);
       }
       const raw = (res.diarization?.turns ?? []).map((t) => ({ ...t, start_ms: t.start_ms + piece.offset * 1000, end_ms: t.end_ms + piece.offset * 1000 }));
       if (raw.length) {

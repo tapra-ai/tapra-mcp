@@ -1,4 +1,5 @@
 import type { Tapra } from '@tapra/sdk';
+import { wordTimesMs } from './formats.js';
 
 export interface Cue {
   start: number;
@@ -187,8 +188,10 @@ export function buildCues(
       current = undefined;
     };
     for (const w of words) {
-      const start = w.t0_ms / 1000;
-      const end = w.t1_ms / 1000;
+      const times = wordTimesMs(w);
+      if (!times) continue;
+      const start = times.t0_ms / 1000;
+      const end = times.t1_ms / 1000;
       const text = w.text.trim();
       if (!text) continue;
       if (current) {

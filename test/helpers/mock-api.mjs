@@ -17,8 +17,25 @@ export const PRICES = {
   ttsFlashTndPerUnit: 0.3,
   ttsFlashMicroTndPerUnit: 300000,
   ttsFlashMultiplier: 300000 / 420000,
+  scribeFlashOfflineTndPerUnit: 0.15,
+  scribeFlashRealtimeTndPerUnit: 0.25,
+  scribeV2: {
+    flash: {
+      offlineTndPerUnit: 0.15,
+      realtimeTndPerUnit: 0.25,
+      offlineMicroTndPerUnit: 150000,
+      realtimeMicroTndPerUnit: 250000
+    },
+    full: {
+      offlineTndPerUnit: 0.2,
+      realtimeTndPerUnit: 0.3,
+      offlineMicroTndPerUnit: 200000,
+      realtimeMicroTndPerUnit: 300000
+    }
+  },
   services: {
-    offline: price('tapra-scribe-v1', 'audio_ms', 60000, 180000),
+    offline: price('tapra-scribe-v1', 'audio_ms', 60000, 200000),
+    realtime: price('tapra-scribe-v1-realtime', 'audio_ms', 60000, 300000),
     tts: price('tapra-speak-v1', 'characters', 1000, 420000),
     mt: price('tapra-translate-v1', 'characters', 1000, 180000),
     converter: price('tapra-flip-v1', 'characters', 1000, 120000)
@@ -78,7 +95,8 @@ async function readForm(req, body) {
   return { fields, fileBytes };
 }
 
-export async function startMock() {
+export async function startMock(options = {}) {
+  const wordSecondsOnly = Boolean(options.wordSecondsOnly);
   const log = [];
   const server = http.createServer((req, res) => {
     const chunks = [];
@@ -98,7 +116,18 @@ export async function startMock() {
         if (url === '/health') return json({ ok: true, model: 'tapra-scribe-v1' });
         if (url === '/api/pricing') return json(PRICES);
         if (url === '/api/openapi') return json({ openapi: '3.1.0', servers: [{ url: `http://127.0.0.1:${server.address().port}` }] });
-        if (url === '/v1/models') return json({ object: 'list', data: [{ id: 'tapra-scribe-v1' }, { id: 'tapra-speak-v1' }] });
+        if (url === '/v1/models') {
+          return json({
+            object: 'list',
+            data: [
+              { id: 'tapra-scribe-flash-v1' },
+              { id: 'tapra-scribe-v1' },
+              { id: 'tapra-scribe-flash-v1-realtime' },
+              { id: 'tapra-scribe-v1-realtime' },
+              { id: 'tapra-speak-v1' }
+            ]
+          });
+        }
         if (url === '/v1/voices') return json(VOICE_LIST);
         if (url === '/api/v1/account') {
           if (!authed) return denied();
@@ -121,8 +150,17 @@ export async function startMock() {
           for (let t = 0, k = 0; t + 3 <= dur; t += 3, k++) {
             const ws = k % 2 ? ['عسلامة', 'شنحوالك', 'ça', 'va'] : ['3aslema', 'chna7welek', 'ça', 'va'];
             segments.push({ id: k, start: t, end: t + 2.8, text: ws.join(' ') });
-            ws.forEach((w, j) => words.push({ text: w, t0_ms: Math.round((t + j * 0.7) * 1000), t1_ms: Math.round((t + j * 0.7 + 0.6) * 1000) }));
+            ws.forEach((w, j) => {
+              const t0_ms = Math.round((t + j * 0.67) * 100) * 10;
+              const t1_ms = Math.round((t + j * 0.67 + 0.61) * 100) * 10;
+              words.push(
+                wordSecondsOnly
+                  ? { text: w, start: t0_ms / 1000, end: t1_ms / 1000 }
+                  : { text: w, t0_ms, t1_ms, start: t0_ms / 1000, end: t1_ms / 1000 }
+              );
+            });
           }
+          const model = fields.model || 'tapra-scribe-flash-v1';
           const diarization =
             fields.diarize === 'true'
               ? { duration: dur, processing_ms: 1, speakers: [{ id: 'S1' }, { id: 'S2' }], turns: segments.map((s, k) => ({ speaker: k % 2 ? 'S2' : 'S1', start_ms: s.start * 1000, end_ms: s.end * 1000 })) }
@@ -132,11 +170,11 @@ export async function startMock() {
             language: 'aeb',
             duration: dur,
             processing_ms: 5,
-            model: 'tapra-scribe-v1',
+            model,
             segments,
             words: fields.timestamps === 'word' ? words : null,
             diarization,
-            usage: usage(+((dur / 60) * 0.15).toFixed(4))
+            usage: usage(+((dur / 60) * (model === 'tapra-scribe-v1' ? 0.2 : 0.15)).toFixed(4))
           });
         }
         if (url === '/v1/audio/diarization') {

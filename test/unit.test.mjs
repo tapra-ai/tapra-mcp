@@ -10,6 +10,8 @@ process.env.TAPRA_BASE_PATH = os.tmpdir();
 process.env.TAPRA_MCP_OUTPUT_MODE = 'files';
 const { decodeWav, encodeWav, mixAt, resample } = await import('../dist/media.js');
 const { buildCues, parseSubtitles, splitScript, toSrt, toTxt, toVtt } = await import('../dist/subtitles.js');
+const { wordTimesMs } = await import('../dist/formats.js');
+const { resolveTranscriptionModel, TRANSCRIPTION_MODELS } = await import('../dist/tapra.js');
 const { CLONING_UNAVAILABLE, VOICES, voiceById } = await import('../dist/voices.js');
 const { similarity } = await import('../dist/config.js');
 
@@ -60,6 +62,23 @@ test('long pauses split cues; segments are used when there are no words', () => 
   assert.equal(buildCues([], words, undefined, 84).length, 2);
   const segs = [{ id: 0, start: 1, end: 2, text: ' hello ' }, { id: 1, start: 2, end: 3, text: '   ' }];
   assert.deepEqual(buildCues(segs, null, undefined, 84), [{ start: 1, end: 2, text: 'hello' }]);
+});
+
+test('transcription model resolution defaults to Flash and honors exact models first', () => {
+  assert.equal(resolveTranscriptionModel({}), TRANSCRIPTION_MODELS.flash);
+  assert.equal(resolveTranscriptionModel({ flash: true }), TRANSCRIPTION_MODELS.flash);
+  assert.equal(resolveTranscriptionModel({ flash: false }), TRANSCRIPTION_MODELS.full);
+  assert.equal(resolveTranscriptionModel({ model: TRANSCRIPTION_MODELS.full, flash: true }), TRANSCRIPTION_MODELS.full);
+});
+
+test('word timings accept milliseconds or seconds and keep native 10 ms precision', () => {
+  assert.deepEqual(wordTimesMs({ t0_ms: 1230, t1_ms: 1240 }), { t0_ms: 1230, t1_ms: 1240 });
+  assert.deepEqual(wordTimesMs({ start: 1.23, end: 1.24 }), { t0_ms: 1230, t1_ms: 1240 });
+  assert.deepEqual(wordTimesMs({ start: 1.234, end: 1.236 }), { t0_ms: 1230, t1_ms: 1240 });
+  const cues = buildCues([], [{ text: 'précis', start: 1.23, end: 1.24 }], undefined, 84);
+  assert.deepEqual(cues, [{ start: 1.23, end: 1.24, text: 'précis' }]);
+  assert.match(toSrt(cues), /00:00:01,230 --> 00:00:01,240/);
+  assert.match(toVtt(cues), /00:00:01\.230 --> 00:00:01\.240/);
 });
 
 test('scripts split on lines and long paragraphs on sentences', () => {

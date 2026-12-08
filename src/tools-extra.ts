@@ -4,7 +4,7 @@ import path from 'node:path';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { config, translateEnabled, resolveInput, resolveOutput, similarity } from './config.js';
-import { encodeAudio, extensionFor, formatSchema } from './formats.js';
+import { encodeAudio, extensionFor, formatSchema, wordTimesMs } from './formats.js';
 import { decodeWav, ffmpeg, hasFfmpeg, makeTempDir, probe, removeDir, requireFfmpeg } from './media.js';
 import { parseSubtitles, toSrt, toVtt, type Cue } from './subtitles.js';
 import { checkBudget, client, describeError, estimate, requestOptions, requireApiKey, Spend } from './tapra.js';
@@ -124,11 +124,14 @@ function loadTranscript(file: string): { words: Timed[]; cues: Timed[] } {
   const raw = fs.readFileSync(file, 'utf8');
   if (path.extname(file).toLowerCase() === '.json') {
     const j = JSON.parse(raw) as {
-      words?: { text: string; t0_ms: number; t1_ms: number }[];
+      words?: { text: string; t0_ms?: number; t1_ms?: number; start?: number; end?: number }[];
       segments?: { text: string; start: number; end: number }[];
     };
     return {
-      words: (j.words ?? []).map((w) => ({ text: w.text, start: w.t0_ms / 1000, end: w.t1_ms / 1000 })),
+      words: (j.words ?? []).flatMap((w) => {
+        const times = wordTimesMs(w);
+        return times ? [{ text: w.text, start: times.t0_ms / 1000, end: times.t1_ms / 1000 }] : [];
+      }),
       cues: (j.segments ?? []).map((s) => ({ text: s.text, start: s.start, end: s.end }))
     };
   }
