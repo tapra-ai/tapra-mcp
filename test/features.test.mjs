@@ -40,8 +40,8 @@ before(async () => {
         { text: 'التَّطْبِيقَة', t0_ms: 1200, t1_ms: 1900 },
         { text: 'mta3', t0_ms: 2000, t1_ms: 2300 },
         { text: 'Tapra', t0_ms: 2350, t1_ms: 2800 },
-        { text: 'Très', t0_ms: 3000, t1_ms: 3300 },
-        { text: 'bien.', t0_ms: 3350, t1_ms: 3700 }
+        { text: 'Très', start: 3.0, end: 3.3 },
+        { text: 'bien.', start: 3.35, end: 3.7 }
       ]
     })
   );

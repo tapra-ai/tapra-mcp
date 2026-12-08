@@ -26,8 +26,10 @@ import {
   requireApiKey,
   Spend,
   transcribeMedia,
+  TRANSCRIPTION_MODELS,
   type MergedTranscript
 } from './tapra.js';
+import { scribeRateTndPerUnit } from './pricing.js';
 import {
   builtinVoice,
   cloningUnavailable,
@@ -224,6 +226,14 @@ const formatsSchema = z
   .min(1)
   .default([...TEXT_FORMATS])
   .describe('Files to write. Default: all three (txt, srt, vtt). A .json with full timings is always written too.');
+
+const transcriptionQualitySchema = z
+  .enum(['flash', 'full'])
+  .default('flash')
+  .describe(
+    'Transcription model tier: "flash" = tapra-scribe-flash-v1 (fast, default, always-on GPU+CPU, 0.150 TND/min); ' +
+      '"full" = tapra-scribe-v1 (higher accuracy 2B model, heavier and slower, 0.250 TND/min).'
+  );
 
 const COLOR_WORDS: Record<string, string> = {
   '#F4AE52': 'amber',
@@ -467,6 +477,23 @@ export function registerTools(server: McpServer): void {
             const unit = p.unit === 'audio_ms' ? 'minute of audio' : `${p.unitsPerChargeUnit} characters`;
             lines.push(`  ${name} (${p.model}): ${formatTnd(p.tndPerUnit)} per ${unit}`);
           }
+          const scribeRate = (service: 'offline' | 'realtime', flash: boolean) => {
+            try {
+              return formatTnd(scribeRateTndPerUnit(prices, service, flash));
+            } catch {
+              return undefined;
+            }
+          };
+          const scribeLines = [
+            ['tapra-scribe-flash-v1 offline (default)', scribeRate('offline', true)],
+            ['tapra-scribe-v1 offline (full accuracy)', scribeRate('offline', false)],
+            ['tapra-scribe-flash-v1-realtime', scribeRate('realtime', true)],
+            ['tapra-scribe-v1-realtime', scribeRate('realtime', false)]
+          ].filter((entry): entry is [string, string] => typeof entry[1] === 'string');
+          if (scribeLines.length) {
+            lines.push('  Scribe v2 model rates:');
+            for (const [label, rate] of scribeLines) lines.push(`    ${label}: ${rate} per minute of audio`);
+          }
         } catch {
           lines.push('Prices: price list unreachable.');
         }
@@ -534,10 +561,13 @@ export function registerTools(server: McpServer): void {
         'One call writes a folder with the transcript as txt, srt and vtt (plus a .json with full timings). ' +
         'Speakers are labelled by default (no extra charge): the result says how many were detected, with talk time, ' +
         'a quote and an audio clip of each, and a speakers.html page. When there are several speakers, ask the user ' +
-        'whether to name them, then call name_speakers. Long files are split into chunks automatically. Costs money per minute of audio.',
+        'whether to name them, then call name_speakers. Long files are split into chunks automatically. ' +
+        'The default Scribe Flash model is fast and cheaper; quality "full" is more accurate but heavier. ' +
+        'The .json keeps native 10 ms word timestamps. Costs money per minute of audio.',
       inputSchema: {
         input_path: z.string().describe('Path to the audio or video file.'),
         formats: formatsSchema,
+        quality: transcriptionQualitySchema,
         diarize: z.boolean().default(true).describe('Find who speaks when (no extra charge). Set false for a single speaker.'),
         language: z.string().optional().describe('Language hint. Usually leave unset: code-switching is auto-detected.'),
         prompt: z.string().optional().describe('Names, brands or jargon likely to appear, to help recognition.'),
@@ -552,6 +582,7 @@ export function registerTools(server: McpServer): void {
         const input = resolveInput(args.input_path, 'media', { allowOutputs: true });
         const t = await transcribeMedia(input, {
           diarize: args.diarize,
+          model: TRANSCRIPTION_MODELS[args.quality],
           onProgress: progressFrom(extra),
           wordTimestamps: true,
           ...(args.language ? { language: args.language } : {}),
@@ -573,10 +604,13 @@ export function registerTools(server: McpServer): void {
         'Make subtitles for a video: extracts the audio, transcribes Derja/French/English, and writes srt, vtt and txt in one go, ' +
         'timed for reading. Speakers are labelled and colored by default (no extra charge), with a speaker report and a clip of each voice; ' +
         'when there are several, ask the user whether to name them, then call name_speakers. ' +
-        'Set burn_subtitles to also render a copy of the video with the subtitles drawn in. Needs ffmpeg. Costs money per minute.',
+        'Set burn_subtitles to also render a copy of the video with the subtitles drawn in. ' +
+        'Default Scribe Flash is fast and cheaper; quality "full" is more accurate but heavier. Word timings are native 10 ms in the .json. ' +
+        'Needs ffmpeg. Costs money per minute.',
       inputSchema: {
         input_path: z.string().describe('Path to the video file (mp4, mov, mkv, webm...).'),
         formats: formatsSchema,
+        quality: transcriptionQualitySchema,
         diarize: z.boolean().default(true).describe('Label and color each speaker (no extra charge). Set false for a single speaker.'),
         language: z.string().optional(),
         prompt: z.string().optional().describe('Names or jargon likely to appear.'),
@@ -599,6 +633,7 @@ export function registerTools(server: McpServer): void {
         if (!info.hasAudio) throw new Error('This video has no audio track.');
         const t = await transcribeMedia(input, {
           diarize: args.diarize,
+          model: TRANSCRIPTION_MODELS[args.quality],
           onProgress: progressFrom(extra),
           wordTimestamps: true,
           ...(args.language ? { language: args.language } : {}),

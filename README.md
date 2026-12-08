@@ -51,8 +51,8 @@ claude mcp add tapra -e TAPRA_API_KEY=tapra_sk_live_… -- npx -y @tapra/mcp
 | `tapra_status` | API health, models, prices, balance, output folder, ffmpeg check | free |
 | `get_balance` | Balance, total spent, and the 10 latest charges for your key | free |
 | `list_voices` | The Tapra voices and what each sounds like | free |
-| `speech_to_text` | Transcribe audio or video: one folder with txt, srt and vtt (+ json), speakers detected and colored, a clip of each voice and a `speakers.html` report | per minute |
-| `transcribe_video` | Subtitles for a video (srt + vtt + txt in one call), readable cue lengths, speaker colors, optional burned-in MP4 | per minute |
+| `speech_to_text` | Transcribe audio or video: one folder with txt, srt and vtt (+ json with native 10 ms word timings), speakers detected and colored, a clip of each voice and a `speakers.html` report; Scribe Flash by default, Full optional | per minute |
+| `transcribe_video` | Subtitles for a video (srt + vtt + txt in one call), readable cue lengths, speaker colors, optional burned-in MP4; Scribe Flash by default, Full optional | per minute |
 | `name_speakers` | Name the detected speakers (and pick colors); rewrites txt/srt/vtt, merges labels given the same name, can burn the result | free |
 | `diarize_audio` | Who spoke when, without a transcript | per minute |
 | `text_to_speech` | Speak Derja / Arabizi / French / English with a Tapra voice, effect tags, 19 formats; `style` (ad, narration, explainer, reel), `numbers` (Derja or French), fit to a length, free `.srt` captions | per character |
@@ -68,6 +68,25 @@ Example prompts:
 - "Write a 30-second Derja ad for a coffee shop, then make a voiceover with a warm female voice."
 - "Narrate this script with Zeineb, then lay it onto ~/Videos/promo.mp4."
 - "Where does she say 'el budget' in interview.json? Cut 5 seconds around it and normalize to -14 LUFS."
+
+### Transcription models and word timestamps
+
+`speech_to_text` and `transcribe_video` take `quality: "flash" | "full"`. Flash is the default:
+
+| Tier | Offline batch model | Price | Realtime model | Price |
+|---|---|---:|---|---:|
+| Flash — fast, always-on GPU+CPU | `tapra-scribe-flash-v1` | 0.150 TND/min | `tapra-scribe-flash-v1-realtime` | 0.200 TND/min |
+| Full — higher-accuracy 2B model, heavier and slower | `tapra-scribe-v1` | 0.250 TND/min | `tapra-scribe-v1-realtime` | 0.300 TND/min |
+
+The MCP tools use the offline batch models; realtime rates are shown by `tapra_status` for the
+corresponding streaming API. Cost estimates use the live `/api/pricing` response, including its
+Flash-specific fields, and fall back to the legacy `services.offline` rate when an older price
+list does not separate the tiers.
+
+Transcript `.json` files keep Scribe's native word timings as integer `t0_ms` / `t1_ms`
+milliseconds at 10 ms resolution. Responses that also carry `start` / `end` seconds are
+normalized to the same millisecond times when chunks are merged, and SRT/VTT output keeps
+millisecond precision.
 
 ### Voices
 
@@ -147,7 +166,7 @@ address, so moving the model host needs no client change. Only an `https://` add
 `https://api.tapra.tn`.
 
 Spending: every paid call is estimated first and refused above `TAPRA_MAX_COST_TND`
-(20 TND per call when unset, about 2 h of transcription). The model can pass `max_cost_tnd`
+(20 TND per call when unset, about 2 h 13 min of Flash transcription or 80 min of Full). The model can pass `max_cost_tnd`
 to ask for a lower cap, never a higher one. Audio length is measured on the extracted audio,
 not the file header, and extraction stops at the length the cap pays for. When no estimate is
 possible (price list unreachable, or ffmpeg missing so the length is unknown) the call is

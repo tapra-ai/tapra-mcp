@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { billableCharacters, speechCostMicroTnd } from '../dist/pricing.js';
+import { billableCharacters, scribeCostMicroTnd, scribeRateTndPerUnit, speechCostMicroTnd } from '../dist/pricing.js';
 import { makeFolders, startServer } from './helpers/harness.mjs';
 import { PRICES, startMock } from './helpers/mock-api.mjs';
 
@@ -18,6 +18,36 @@ test('Flash uses its explicit rate before applying each request minimum', () => 
   assert.equal(speechCostMicroTnd(stale, ['a', 'b'.repeat(1000)]), 423000);
   const { ttsFlashMicroTndPerUnit: _fixed, ...legacy } = PRICES;
   assert.equal(speechCostMicroTnd(legacy, ['a'.repeat(1000)], true), 300000);
+});
+
+test('Scribe v2 Flash and Full use separate offline and realtime rates', () => {
+  assert.equal(scribeRateTndPerUnit(PRICES, 'offline', true), 0.15);
+  assert.equal(scribeRateTndPerUnit(PRICES, 'offline', false), 0.25);
+  assert.equal(scribeRateTndPerUnit(PRICES, 'realtime', true), 0.2);
+  assert.equal(scribeRateTndPerUnit(PRICES, 'realtime', false), 0.3);
+  assert.equal(scribeCostMicroTnd(PRICES, 'offline', 7000, true), 17500);
+  assert.equal(scribeCostMicroTnd(PRICES, 'offline', 7000, false), 29167);
+});
+
+test('Scribe pricing falls back to nested v2 rates, then legacy service rates', () => {
+  const nestedOnly = JSON.parse(JSON.stringify(PRICES));
+  delete nestedOnly.scribeFlashOfflineTndPerUnit;
+  delete nestedOnly.scribeFlashRealtimeTndPerUnit;
+  assert.equal(scribeRateTndPerUnit(nestedOnly, 'offline', true), 0.15);
+  assert.equal(scribeRateTndPerUnit(nestedOnly, 'realtime', true), 0.2);
+  delete nestedOnly.services.offline.microTndPerUnit;
+  delete nestedOnly.services.realtime.microTndPerUnit;
+  assert.equal(scribeRateTndPerUnit(nestedOnly, 'offline', false), 0.25);
+  assert.equal(scribeRateTndPerUnit(nestedOnly, 'realtime', false), 0.3);
+
+  const legacy = JSON.parse(JSON.stringify(PRICES));
+  delete legacy.scribeFlashOfflineTndPerUnit;
+  delete legacy.scribeFlashRealtimeTndPerUnit;
+  delete legacy.scribeV2;
+  legacy.services.offline.microTndPerUnit = 150000;
+  legacy.services.offline.tndPerUnit = 0.15;
+  assert.equal(scribeRateTndPerUnit(legacy, 'offline', true), 0.15);
+  assert.equal(scribeRateTndPerUnit(legacy, 'offline', false), 0.15);
 });
 
 let mock;

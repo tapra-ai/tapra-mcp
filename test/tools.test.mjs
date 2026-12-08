@@ -62,6 +62,14 @@ describe('discovery and free tools', () => {
       assert.equal(byName[paid].annotations.readOnlyHint, false, `${paid} must not claim to be read-only`);
     }
     for (const free of ['tapra_status', 'list_voices', 'get_balance']) assert.equal(byName[free].annotations.readOnlyHint, true);
+    for (const transcriptionTool of ['speech_to_text', 'transcribe_video']) {
+      const quality = byName[transcriptionTool].inputSchema.properties.quality;
+      assert.deepEqual(quality.enum, ['flash', 'full'], `${transcriptionTool} exposes Scribe Flash/Full`);
+      assert.match(quality.description, /tapra-scribe-flash-v1/);
+      assert.match(quality.description, /0\.150 TND\/min/);
+      assert.match(quality.description, /tapra-scribe-v1/);
+      assert.match(quality.description, /0\.250 TND\/min/);
+    }
     const tts = byName.text_to_speech;
     // A free-form name, so voices added on the server work; the built-in ones are in the description.
     assert.equal(tts.inputSchema.properties.voice.type, 'string');
@@ -79,7 +87,11 @@ describe('discovery and free tools', () => {
     assert.equal(r.isError, false);
     assert.match(r.text, new RegExp(`API: ${mock.url.replace(/[.]/g, '\\.')} \\(from website\\)`));
     assert.match(r.text, /Balance: 9\.500 TND/);
-    assert.match(r.text, /Models: tapra-scribe-v1, tapra-speak-v1/);
+    assert.match(r.text, /Models: tapra-scribe-flash-v1, tapra-scribe-v1, tapra-scribe-flash-v1-realtime, tapra-scribe-v1-realtime, tapra-speak-v1/);
+    assert.match(r.text, /tapra-scribe-flash-v1 offline \(default\): 0\.150 TND per minute/);
+    assert.match(r.text, /tapra-scribe-v1 offline \(full accuracy\): 0\.250 TND per minute/);
+    assert.match(r.text, /tapra-scribe-flash-v1-realtime: 0\.200 TND per minute/);
+    assert.match(r.text, /tapra-scribe-v1-realtime: 0\.300 TND per minute/);
     assert.match(r.text, /Voices: youssef, zeineb, karim, sarra, anis, rim, hamza, mariem, mehdi, ines, walid, nour \(cloning not available\)/);
   });
 
@@ -235,8 +247,46 @@ describe('transcription and text', () => {
     assert.match(r.text, /NEXT STEP: .*name_speakers/);
     assert.ok(fs.existsSync(path.join(dir, 'speakers.html')));
     const sent = mock.calls('/v1/audio/transcriptions').at(-1);
+    assert.equal(sent.fields.model, 'tapra-scribe-flash-v1', 'Scribe Flash is the default');
     assert.equal(sent.fields.timestamps, 'word');
     assert.equal(sent.fields.diarize, 'true');
+  });
+
+  test('quality full selects tapra-scribe-v1 and uses its higher price in budget checks', { skip: !hasFfmpeg && 'needs ffmpeg' }, async () => {
+    const before = mock.calls('/v1/audio/transcriptions').length;
+    const tooTight = await tapra.call('speech_to_text', { input_path: 'clip.wav', quality: 'full', max_cost_tnd: 0.02, output_dir: 'full_too_tight' });
+    assert.equal(tooTight.isError, true);
+    assert.match(tooTight.text, /longer than the 0\.020 TND limit|above the 0\.020 TND limit/);
+    assert.equal(mock.calls('/v1/audio/transcriptions').length, before, 'full model is stopped before upload');
+
+    const full = await tapra.call('speech_to_text', { input_path: 'clip.wav', quality: 'full', max_cost_tnd: 0.03, output_dir: 'full_model' });
+    assert.equal(full.isError, false, full.text);
+    assert.equal(mock.calls('/v1/audio/transcriptions').at(-1).fields.model, 'tapra-scribe-v1');
+
+    const flash = await tapra.call('speech_to_text', { input_path: 'clip.wav', max_cost_tnd: 0.02, output_dir: 'flash_budget' });
+    assert.equal(flash.isError, false, flash.text);
+    assert.equal(mock.calls('/v1/audio/transcriptions').at(-1).fields.model, 'tapra-scribe-flash-v1');
+  });
+
+  test('seconds-only word timestamps are normalized to integer 10 ms times', { skip: !hasFfmpeg && 'needs ffmpeg' }, async () => {
+    const legacyMock = await startMock({ wordSecondsOnly: true });
+    const legacyTapra = await startServer(legacyMock, folders);
+    try {
+      const r = await legacyTapra.call('speech_to_text', { input_path: 'clip.wav', diarize: false, formats: ['srt'], output_dir: 'legacy_words' });
+      assert.equal(r.isError, false, r.text);
+      const json = JSON.parse(fs.readFileSync(path.join(folders.output, 'legacy_words', 'clip.json'), 'utf8'));
+      assert.ok(json.words.length > 0);
+      for (const w of json.words) {
+        assert.ok(Number.isInteger(w.t0_ms) && Number.isInteger(w.t1_ms), 'milliseconds added');
+        assert.equal(w.t0_ms % 10, 0);
+        assert.equal(w.t1_ms % 10, 0);
+        assert.equal(w.start, w.t0_ms / 1000);
+        assert.equal(w.end, w.t1_ms / 1000);
+      }
+    } finally {
+      await legacyTapra.close();
+      await legacyMock.close();
+    }
   });
 
   test('name_speakers renames, recolors and merges', { skip: !hasFfmpeg && 'needs ffmpeg' }, async () => {
@@ -340,5 +390,9 @@ describe('video', { skip: !hasFfmpeg && 'needs ffmpeg' }, () => {
     assert.ok(json.segments.at(-1).start > 900, 'second chunk is offset');
     const starts = json.segments.map((s) => s.start);
     assert.deepEqual(starts, [...starts].sort((a, b) => a - b));
+    assert.ok(json.words.length > 0, 'word timestamps kept');
+    assert.ok(json.words.every((w) => Number.isInteger(w.t0_ms) && Number.isInteger(w.t1_ms) && w.t0_ms % 10 === 0 && w.t1_ms % 10 === 0), 'native 10 ms word times');
+    assert.equal(json.words[0].start, json.words[0].t0_ms / 1000);
+    assert.equal(json.words[0].end, json.words[0].t1_ms / 1000);
   });
 });

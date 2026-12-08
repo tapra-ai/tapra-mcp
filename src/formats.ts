@@ -31,6 +31,35 @@ export const AUDIO_FORMATS = [
 
 export type AudioFormat = (typeof AUDIO_FORMATS)[number];
 
+export interface WordTimesMs {
+  t0_ms: number;
+  t1_ms: number;
+}
+
+type WordTimingSource = {
+  t0_ms?: unknown;
+  t1_ms?: unknown;
+  start?: unknown;
+  end?: unknown;
+};
+
+function round10ms(ms: number): number {
+  return Math.max(0, Math.round(ms / 10) * 10);
+}
+
+/**
+ * Word timing in integer milliseconds at the API's native 10 ms resolution.
+ * Scribe v2 sends t0_ms/t1_ms; older responses may carry start/end in seconds.
+ */
+export function wordTimesMs(word: WordTimingSource): WordTimesMs | undefined {
+  const rawStart = typeof word.t0_ms === 'number' ? word.t0_ms : typeof word.start === 'number' ? word.start * 1000 : NaN;
+  const rawEnd = typeof word.t1_ms === 'number' ? word.t1_ms : typeof word.end === 'number' ? word.end * 1000 : NaN;
+  if (!Number.isFinite(rawStart) || !Number.isFinite(rawEnd)) return undefined;
+  const t0_ms = round10ms(rawStart);
+  const t1_ms = round10ms(rawEnd);
+  return { t0_ms, t1_ms: Math.max(t0_ms, t1_ms) };
+}
+
 export const formatSchema = z
   .enum(AUDIO_FORMATS)
   .default('wav')
