@@ -68,7 +68,7 @@ describe('discovery and free tools', () => {
       assert.match(quality.description, /tapra-scribe-flash-v1/);
       assert.match(quality.description, /0\.150 TND\/min/);
       assert.match(quality.description, /tapra-scribe-v1/);
-      assert.match(quality.description, /0\.250 TND\/min/);
+      assert.match(quality.description, /0\.200 TND\/min/);
     }
     const tts = byName.text_to_speech;
     // A free-form name, so voices added on the server work; the built-in ones are in the description.
@@ -89,8 +89,8 @@ describe('discovery and free tools', () => {
     assert.match(r.text, /Balance: 9\.500 TND/);
     assert.match(r.text, /Models: tapra-scribe-flash-v1, tapra-scribe-v1, tapra-scribe-flash-v1-realtime, tapra-scribe-v1-realtime, tapra-speak-v1/);
     assert.match(r.text, /tapra-scribe-flash-v1 offline \(default\): 0\.150 TND per minute/);
-    assert.match(r.text, /tapra-scribe-v1 offline \(full accuracy\): 0\.250 TND per minute/);
-    assert.match(r.text, /tapra-scribe-flash-v1-realtime: 0\.200 TND per minute/);
+    assert.match(r.text, /tapra-scribe-v1 offline \(full accuracy\): 0\.200 TND per minute/);
+    assert.match(r.text, /tapra-scribe-flash-v1-realtime: 0\.250 TND per minute/);
     assert.match(r.text, /tapra-scribe-v1-realtime: 0\.300 TND per minute/);
     assert.match(r.text, /Voices: youssef, zeineb, karim, sarra, anis, rim, hamza, mariem, mehdi, ines, walid, nour \(cloning not available\)/);
   });

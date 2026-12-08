@@ -22,11 +22,11 @@ test('Flash uses its explicit rate before applying each request minimum', () => 
 
 test('Scribe v2 Flash and Full use separate offline and realtime rates', () => {
   assert.equal(scribeRateTndPerUnit(PRICES, 'offline', true), 0.15);
-  assert.equal(scribeRateTndPerUnit(PRICES, 'offline', false), 0.25);
-  assert.equal(scribeRateTndPerUnit(PRICES, 'realtime', true), 0.2);
+  assert.equal(scribeRateTndPerUnit(PRICES, 'offline', false), 0.2);
+  assert.equal(scribeRateTndPerUnit(PRICES, 'realtime', true), 0.25);
   assert.equal(scribeRateTndPerUnit(PRICES, 'realtime', false), 0.3);
   assert.equal(scribeCostMicroTnd(PRICES, 'offline', 7000, true), 17500);
-  assert.equal(scribeCostMicroTnd(PRICES, 'offline', 7000, false), 29167);
+  assert.equal(scribeCostMicroTnd(PRICES, 'offline', 7000, false), 23334);
 });
 
 test('Scribe pricing falls back to nested v2 rates, then legacy service rates', () => {
@@ -34,10 +34,10 @@ test('Scribe pricing falls back to nested v2 rates, then legacy service rates', 
   delete nestedOnly.scribeFlashOfflineTndPerUnit;
   delete nestedOnly.scribeFlashRealtimeTndPerUnit;
   assert.equal(scribeRateTndPerUnit(nestedOnly, 'offline', true), 0.15);
-  assert.equal(scribeRateTndPerUnit(nestedOnly, 'realtime', true), 0.2);
+  assert.equal(scribeRateTndPerUnit(nestedOnly, 'realtime', true), 0.25);
   delete nestedOnly.services.offline.microTndPerUnit;
   delete nestedOnly.services.realtime.microTndPerUnit;
-  assert.equal(scribeRateTndPerUnit(nestedOnly, 'offline', false), 0.25);
+  assert.equal(scribeRateTndPerUnit(nestedOnly, 'offline', false), 0.2);
   assert.equal(scribeRateTndPerUnit(nestedOnly, 'realtime', false), 0.3);
 
   const legacy = JSON.parse(JSON.stringify(PRICES));

@@ -18,23 +18,23 @@ export const PRICES = {
   ttsFlashMicroTndPerUnit: 300000,
   ttsFlashMultiplier: 300000 / 420000,
   scribeFlashOfflineTndPerUnit: 0.15,
-  scribeFlashRealtimeTndPerUnit: 0.2,
+  scribeFlashRealtimeTndPerUnit: 0.25,
   scribeV2: {
     flash: {
       offlineTndPerUnit: 0.15,
-      realtimeTndPerUnit: 0.2,
+      realtimeTndPerUnit: 0.25,
       offlineMicroTndPerUnit: 150000,
-      realtimeMicroTndPerUnit: 200000
+      realtimeMicroTndPerUnit: 250000
     },
     full: {
-      offlineTndPerUnit: 0.25,
+      offlineTndPerUnit: 0.2,
       realtimeTndPerUnit: 0.3,
-      offlineMicroTndPerUnit: 250000,
+      offlineMicroTndPerUnit: 200000,
       realtimeMicroTndPerUnit: 300000
     }
   },
   services: {
-    offline: price('tapra-scribe-v1', 'audio_ms', 60000, 250000),
+    offline: price('tapra-scribe-v1', 'audio_ms', 60000, 200000),
     realtime: price('tapra-scribe-v1-realtime', 'audio_ms', 60000, 300000),
     tts: price('tapra-speak-v1', 'characters', 1000, 420000),
     mt: price('tapra-translate-v1', 'characters', 1000, 180000),
@@ -174,7 +174,7 @@ export async function startMock(options = {}) {
             segments,
             words: fields.timestamps === 'word' ? words : null,
             diarization,
-            usage: usage(+((dur / 60) * (model === 'tapra-scribe-v1' ? 0.25 : 0.15)).toFixed(4))
+            usage: usage(+((dur / 60) * (model === 'tapra-scribe-v1' ? 0.2 : 0.15)).toFixed(4))
           });
         }
         if (url === '/v1/audio/diarization') {

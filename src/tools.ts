@@ -232,7 +232,7 @@ const transcriptionQualitySchema = z
   .default('flash')
   .describe(
     'Transcription model tier: "flash" = tapra-scribe-flash-v1 (fast, default, always-on GPU+CPU, 0.150 TND/min); ' +
-      '"full" = tapra-scribe-v1 (higher accuracy 2B model, heavier and slower, 0.250 TND/min).'
+      '"full" = tapra-scribe-v1 (higher accuracy 2B model, heavier and slower, 0.200 TND/min).'
   );
 
 const COLOR_WORDS: Record<string, string> = {
@@ -491,7 +491,7 @@ export function registerTools(server: McpServer): void {
             ['tapra-scribe-v1-realtime', scribeRate('realtime', false)]
           ].filter((entry): entry is [string, string] => typeof entry[1] === 'string');
           if (scribeLines.length) {
-            lines.push('  Scribe v2 model rates:');
+            lines.push('  Scribe model rates:');
             for (const [label, rate] of scribeLines) lines.push(`    ${label}: ${rate} per minute of audio`);
           }
         } catch {

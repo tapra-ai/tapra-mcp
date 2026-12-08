@@ -75,8 +75,8 @@ Example prompts:
 
 | Tier | Offline batch model | Price | Realtime model | Price |
 |---|---|---:|---|---:|
-| Flash — fast, always-on GPU+CPU | `tapra-scribe-flash-v1` | 0.150 TND/min | `tapra-scribe-flash-v1-realtime` | 0.200 TND/min |
-| Full — higher-accuracy 2B model, heavier and slower | `tapra-scribe-v1` | 0.250 TND/min | `tapra-scribe-v1-realtime` | 0.300 TND/min |
+| Flash — fast, GPU with CPU fallback | `tapra-scribe-flash-v1` | 0.150 TND/min | `tapra-scribe-flash-v1-realtime` | 0.250 TND/min |
+| Full — higher accuracy, GPU with CPU fallback | `tapra-scribe-v1` | 0.200 TND/min | `tapra-scribe-v1-realtime` | 0.300 TND/min |
 
 The MCP tools use the offline batch models; realtime rates are shown by `tapra_status` for the
 corresponding streaming API. Cost estimates use the live `/api/pricing` response, including its
